@@ -1,0 +1,21 @@
+## Interface: 16001
+## Title: |cffc41f3bKor'kron|r Gathering Log
+## Notes: A gathering journal for miners and herbalists: every ore and herb, how many spawn points each zone has, and the tight clusters worth a loop. Click a zone to see it on your map. Needs GatherMate2 and GatherMate2_Data. Type /kg.
+## Author: Grimscar
+## Version: 0.1.0
+## Dependencies: GatherMate2
+## OptionalDeps: KorkronHub
+## IconTexture: Interface\Icons\Trade_Mining
+
+Core\Init.lua
+Data\Nodes.lua
+Core\Atlas.lua
+Core\Hotspots.lua
+Core\Spawns.lua
+Core\Skill.lua
+UI\StyleArt.lua
+UI\Style.lua
+UI\Widgets.lua
+UI\MapMarks.lua
+UI\Window.lua
+Core\Main.lua
