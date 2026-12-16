@@ -39,4 +39,6 @@ your GatherMate2_Data. If GatherMate2_Data is missing or turned off, the journal
 - The skill levels are the classic ones. A few ores and herbs the Gathering Log has no skill level for (Heavy
   Thorium, Demonsage, Marefoil, the Obsidian chunks) are listed under Other.
 - In dungeons and other places whose size the game doesn't give, spawn points are counted but there are no hotspots.
-- The map opens on the zone rather than zooming in. The ring shows where to look.
+- With **OpenMap**'s seamless world map, clicking a hotspot zooms the map in on it, as close as it goes with the whole
+  ring in view, and the marks stay in place as you zoom out or move over the next zone. With the game's own map, the
+  map opens on the zone without zooming in: the ring shows where to look.

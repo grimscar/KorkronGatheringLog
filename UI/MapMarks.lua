@@ -7,9 +7,11 @@ local MapMarks = {}
 GL.MapMarks = MapMarks
 
 MapMarks.FRAME_LEVEL = 2015
+MapMarks.OVER_OPENMAP = 2
 MapMarks.DOT = 0.008
 MapMarks.LINE = 0.003
 MapMarks.RING_MARGIN = 20
+MapMarks.RING_SHARE = 0.8
 MapMarks.LABEL_SIZE = 16
 
 local overlay, marks, drawn
@@ -49,61 +51,100 @@ local function Line()
     return line
 end
 
-local function Place(piece, point, width, height)
-    piece:SetPoint("CENTER", overlay, "TOPLEFT", point.x * width, -point.y * height)
+local function Stitched()
+    return OpenMapAPI ~= nil and OpenMapAPI.IsStitched()
 end
 
-local function DrawLoop(points, width, height)
+local function Projection(zoneID, hostID, stitched)
+    if hostID == zoneID then return function(x, y) return x, y end end
+    if not (stitched and OpenMapAPI.WorldFromMap(zoneID, 0, 0) and OpenMapAPI.WorldFromMap(hostID, 0, 0)) then return nil end
+    return function(x, y) return OpenMapAPI.MapFromWorld(hostID, OpenMapAPI.WorldFromMap(zoneID, x, y)) end
+end
+
+local function GlideTo(hotspot)
+    local zone = hotspot.entry.zone
+    local u, v = OpenMapAPI.WorldFromMap(zone.id, hotspot.x, hotspot.y)
+    if not u then return end
+    local left, top = OpenMapAPI.WorldFromMap(zone.id, 0, 0)
+    local right, bottom = OpenMapAPI.WorldFromMap(zone.id, 1, 1)
+    local across = 2 * hotspot.radius + MapMarks.RING_MARGIN
+    local share = math.max(across / zone.width * (right - left), across / zone.height * (bottom - top))
+    OpenMapAPI.ShowWorld(u, v, MapMarks.RING_SHARE / share)
+end
+
+local function Raise()
+    local top = OpenMapAPI and OpenMapAPI.ArtTopLevel and OpenMapAPI.ArtTopLevel()
+    local level = top and math.max(MapMarks.FRAME_LEVEL, top + MapMarks.OVER_OPENMAP) or MapMarks.FRAME_LEVEL
+    if overlay:GetFrameLevel() ~= level and not InCombatLockdown() then overlay:SetFrameLevel(level) end
+end
+
+local function Place(piece, at, point)
+    piece:SetPoint("CENTER", overlay, "TOPLEFT", at(point.x, point.y))
+end
+
+local function DrawLoop(points, at, width)
     for i, a in ipairs(points) do
         local b = points[i % #points + 1]
         local line = Take(overlay.pools.lines, Line)
         line:SetThickness(MapMarks.LINE * width)
-        line:SetStartPoint("TOPLEFT", overlay, a.x * width, -a.y * height)
-        line:SetEndPoint("TOPLEFT", overlay, b.x * width, -b.y * height)
+        line:SetStartPoint("TOPLEFT", overlay, at(a.x, a.y))
+        line:SetEndPoint("TOPLEFT", overlay, at(b.x, b.y))
     end
 end
 
-local function DrawHotspot(hotspot, zone, width, height)
+local function DrawHotspot(hotspot, zone, at, width)
     local pools = overlay.pools
-    local size = (2 * hotspot.radius + MapMarks.RING_MARGIN) / zone.width * width
+    local zoneWidth = at(1, 0) - at(0, 0)
+    local size = (2 * hotspot.radius + MapMarks.RING_MARGIN) / zone.width * zoneWidth
     local picked = hotspot == marks.hotspot
     if picked then
         local glow = Art(pools.glows, "BACKGROUND", "glow", C.red, 0.6)
         glow:SetSize(size * 1.6, size * 1.6)
-        Place(glow, hotspot, width, height)
-        DrawLoop(hotspot.points, width, height)
+        Place(glow, at, hotspot)
+        DrawLoop(hotspot.points, at, width)
     end
     local ring = Art(pools.rings, "ARTWORK", "ring", picked and C.red or C.gold, 1)
     ring:SetSize(size, size)
-    Place(ring, hotspot, width, height)
+    Place(ring, at, hotspot)
     local label = Take(pools.labels, Label)
     label:SetText(tostring(#hotspot.points))
     label:SetPoint("BOTTOM", ring, "TOP", 0, 2)
 end
 
-local function Draw(width, height)
-    Clear()
+local function Draw(project, width, height)
+    local function at(x, y)
+        local cx, cy = project(x, y)
+        return cx * width, -cy * height
+    end
     local entry = marks.entry
     for _, hotspot in ipairs(entry.hotspots) do
-        DrawHotspot(hotspot, entry.zone, width, height)
+        DrawHotspot(hotspot, entry.zone, at, width)
     end
     local dot = MapMarks.DOT * width
     for _, spawn in ipairs(entry.spawns) do
         local tex = Art(overlay.pools.dots, "OVERLAY", "disc", C.gold, 1)
         tex:SetSize(dot, dot)
-        Place(tex, spawn, width, height)
+        Place(tex, at, spawn)
     end
-    drawn = { width = width, height = height }
 end
 
 local function Update()
-    if not (marks and WorldMapFrame:GetMapID() == marks.entry.zone.id) then
-        if drawn then Clear() end
-        return
+    if not marks then return end
+    Raise()
+    local host, stitched = WorldMapFrame:GetMapID(), Stitched()
+    if marks.glide then
+        marks.glide = nil
+        if stitched then GlideTo(marks.hotspot) end
     end
     local canvas = WorldMapFrame:GetCanvas()
     local width, height = canvas:GetWidth(), canvas:GetHeight()
-    if not drawn or drawn.width ~= width or drawn.height ~= height then Draw(width, height) end
+    if drawn and drawn.host == host and drawn.stitched == stitched and drawn.width == width and drawn.height == height then
+        return
+    end
+    Clear()
+    local project = Projection(marks.entry.zone.id, host, stitched)
+    if project then Draw(project, width, height) end
+    drawn = { host = host, stitched = stitched, width = width, height = height }
 end
 
 local function MakeOverlay()
@@ -129,5 +170,5 @@ function MapMarks.Show(entry, hotspot)
     C_Map.OpenWorldMap(entry.zone.id)
     if not overlay then MakeOverlay() end
     Clear()
-    marks = { entry = entry, hotspot = hotspot }
+    marks = { entry = entry, hotspot = hotspot, glide = hotspot ~= nil }
 end

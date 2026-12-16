@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1
+
+- **The map marks show with OpenMap.** With OpenMap's seamless world map, the spawn points, hotspot rings and loops
+  were hidden under its map art. They're drawn over it now, and stay in place as you zoom out to the continent or move
+  over the next zone.
+- **Clicking a hotspot zooms in on it** with OpenMap's seamless world map: the map glides to the hotspot, as close as it
+  goes with the whole ring in view.
+
 ## 0.1.0
 
 - **First version.** A gathering journal for miners and herbalists: every ore and herb, grouped by the skill it needs,
